@@ -1,0 +1,5 @@
+.env
+*.env
+.env.*
+web/env-config.js
+extension/env-config.json

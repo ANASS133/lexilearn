@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LexiLearn Collector</title>
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <a class="brand" href="popup.html" aria-label="LexiLearn home">
+        <img src="icons/icon48.png" width="32" height="32" alt="">
+        <span>Lexi<span class="accent">Learn</span><small>VOCABULARY COLLECTOR</small></span>
+      </a>
+    </header>
+
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+    <main>
+      <section class="stats" style="margin-top:0;grid-template-columns:1fr">
+        <div class="card">
+          <strong id="total">0</strong>
+          <span>Collected words</span>
+        </div>
+      </section>
+
+      <form id="quick-form" style="margin-top:16px">
+        <label>
+          <span id="form-heading">Quick manual word input</span>
+          <div class="input-action">
+            <input id="word" name="word" placeholder="Word or phrase" required maxlength="200" autocomplete="off" dir="auto">
+            <select id="language" name="language" style="width:76px;flex:none" aria-label="Source language">
+              <option value="en">EN</option>
+              <option value="fr">FR</option>
+              <option value="de">DE</option>
+            </select>
+          </div>
+        </label>
+        <label>
+          <div class="input-action">
+            <input id="translation" name="translation" placeholder="Translation (optional)" maxlength="2000" dir="auto">
+            <button type="submit" id="save" class="primary">+ Add</button>
+          </div>
+        </label>
+        <div id="edit-actions" class="actions" hidden>
+          <button type="button" id="cancel-edit" class="secondary small">Cancel edit</button>
+        </div>
+      </form>
+
+      <h2 style="margin-top:18px">Recently collected</h2>
+      <div id="recent"></div>
+    </main>
+
+    <footer>
+      <span id="offline" class="hint"></span>
+      <span class="footer-note">Double-click any word on a webpage to collect.</span>
+    </footer>
+  </div>
+
+  <dialog id="delete-dialog">
+    <h2>Delete this word?</h2>
+    <p id="delete-word" dir="auto"></p>
+    <p class="hint">This also queues its deletion for your connected cloud account.</p>
+    <div class="actions">
+      <button id="cancel-delete" class="secondary">Cancel</button>
+      <button id="confirm-delete" class="danger">Delete</button>
+    </div>
+  </dialog>
+</body>
+</html>
