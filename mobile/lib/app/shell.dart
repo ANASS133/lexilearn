@@ -5,11 +5,16 @@ import 'package:flutter/services.dart' show MethodChannel;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/models/app_settings.dart';
+import '../core/models/review_log.dart';
 import '../core/providers/app_providers.dart';
+import '../core/services/home_widget_service.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/flashcards/flashcard_session_screen.dart';
 import '../features/practice/practice_screen.dart';
 import '../features/statistics/statistics_screen.dart';
 import '../features/vocabulary/vocabulary_screen.dart';
+import '../features/vocabulary/word_detail_screen.dart';
 import '../features/vocabulary/word_form_sheet.dart';
 
 class AppShell extends ConsumerStatefulWidget {
@@ -51,6 +56,14 @@ class _AppShellState extends ConsumerState<AppShell>
         if (text != null && text.isNotEmpty) {
           _openCaptureSheet(text);
         }
+      } else if (call.method == 'onWidgetAction') {
+        final args = call.arguments;
+        if (args is Map) {
+          _handleWidgetAction(
+            (args['action'] as String?)?.trim() ?? '',
+            (args['wordId'] as String?)?.trim(),
+          );
+        }
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -62,7 +75,57 @@ class _AppShellState extends ConsumerState<AppShell>
           _openCaptureSheet(initialText.trim());
         }
       } catch (_) {}
+      try {
+        final widgetAction = await _nativeChannel.invokeMethod<Map>(
+          'consumeWidgetAction',
+        );
+        if (widgetAction != null) {
+          _handleWidgetAction(
+            (widgetAction['action'] as String?)?.trim() ?? '',
+            (widgetAction['wordId'] as String?)?.trim(),
+          );
+        }
+      } catch (_) {}
+      _pushHomeWidgetSnapshot();
     });
+  }
+
+  void _handleWidgetAction(String action, String? wordId) {
+    if (!mounted || action.isEmpty) return;
+    if (action == 'open_word' && wordId != null && wordId.isNotEmpty) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => WordDetailScreen(entryId: wordId),
+        ),
+      );
+    } else if (action == 'start_session') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => FlashcardSessionScreen(
+            languageFilter: ref.read(selectedLanguageProvider),
+          ),
+        ),
+      );
+    }
+  }
+
+  void _pushHomeWidgetSnapshot() {
+    if (!mounted || kIsWeb) return;
+    final vocab = ref.read(vocabularyProvider).value;
+    if (vocab == null) return;
+    final logs = ref.read(reviewLogsProvider).value ?? const <ReviewLog>[];
+    final settings = ref.read(settingsProvider).value ?? const AppSettings();
+    final todayReviews = ref.read(todayReviewCountProvider).value ?? 0;
+    final scheduler = ref.read(spacedRepetitionProvider);
+    unawaited(
+      HomeWidgetService.sync(
+        allEntries: vocab,
+        reviewLogs: logs,
+        settings: settings,
+        todayReviews: todayReviews,
+        scheduler: scheduler,
+      ),
+    );
   }
 
   void _openCaptureSheet(String capturedText) {
@@ -95,6 +158,11 @@ class _AppShellState extends ConsumerState<AppShell>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(vocabularyProvider, (_, _) => _pushHomeWidgetSnapshot());
+    ref.listen(todayReviewCountProvider, (_, _) => _pushHomeWidgetSnapshot());
+    ref.listen(reviewLogsProvider, (_, _) => _pushHomeWidgetSnapshot());
+    ref.listen(settingsProvider, (_, _) => _pushHomeWidgetSnapshot());
+
     final rawIndex = ref.watch(navigationIndexProvider);
     final currentIndex = rawIndex.clamp(0, _pages.length - 1);
     final isWide = MediaQuery.sizeOf(context).width >= 720;

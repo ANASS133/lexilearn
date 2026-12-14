@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_word_of_hour_label">LexiLearn · Word of the Hour</string>
+    <string name="widget_word_of_hour_desc">Flashcard peek with one-tap Arabic reveal and next word</string>
+    <string name="widget_daily_goal_label">LexiLearn · Daily Goal</string>
+    <string name="widget_daily_goal_desc">Daily review progress and due vocabulary queue</string>
+</resources>

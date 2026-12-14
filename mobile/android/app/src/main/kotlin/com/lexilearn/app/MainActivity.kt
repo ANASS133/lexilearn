@@ -16,6 +16,7 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.lexilearn.app.widgets.WidgetStore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -30,6 +31,7 @@ class MainActivity : FlutterActivity() {
     private var methodChannel: MethodChannel? = null
     private var speechChannel: MethodChannel? = null
     private var pendingCapturedText: String? = null
+    private var pendingWidgetAction: Map<String, String>? = null
     private var mediaPlayer: MediaPlayer? = null
     private var pendingAudioResult: MethodChannel.Result? = null
     private var prepareTimeoutRunnable: Runnable? = null
@@ -41,12 +43,14 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         extractTextFromIntent(intent, notifyFlutter = false)
+        extractWidgetActionFromIntent(intent, notifyFlutter = false)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         extractTextFromIntent(intent, notifyFlutter = true)
+        extractWidgetActionFromIntent(intent, notifyFlutter = true)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -60,6 +64,33 @@ class MainActivity : FlutterActivity() {
                     val text = pendingCapturedText
                     pendingCapturedText = null
                     result.success(text)
+                }
+                "consumeWidgetAction" -> {
+                    val action = pendingWidgetAction
+                    pendingWidgetAction = null
+                    result.success(action)
+                }
+                "updateHomeWidgets" -> {
+                    val wordsJson = call.argument<String>("wordsJson") ?: "[]"
+                    val todayReviews = call.argument<Int>("todayReviews") ?: 0
+                    val dailyGoal = call.argument<Int>("dailyGoal") ?: 20
+                    val dueCount = call.argument<Int>("dueCount") ?: 0
+                    val overdueCount = call.argument<Int>("overdueCount") ?: 0
+                    val weakCount = call.argument<Int>("weakCount") ?: 0
+                    val newCount = call.argument<Int>("newCount") ?: 0
+                    val totalCount = call.argument<Int>("totalCount") ?: 0
+                    WidgetStore.saveSnapshot(
+                        context = applicationContext,
+                        wordsJson = wordsJson,
+                        todayReviews = todayReviews,
+                        dailyGoal = dailyGoal,
+                        dueCount = dueCount,
+                        overdueCount = overdueCount,
+                        weakCount = weakCount,
+                        newCount = newCount,
+                        totalCount = totalCount,
+                    )
+                    result.success(true)
                 }
                 "playAudioUrl" -> {
                     val url = call.argument<String>("url")
@@ -279,6 +310,27 @@ class MainActivity : FlutterActivity() {
             } else {
                 pendingCapturedText = cleaned
             }
+        }
+    }
+
+    private fun extractWidgetActionFromIntent(intent: Intent?, notifyFlutter: Boolean) {
+        if (intent == null) return
+        val action = intent.getStringExtra(WidgetStore.EXTRA_WIDGET_ACTION)?.trim()
+        if (action.isNullOrEmpty()) return
+        val wordId = intent.getStringExtra(WidgetStore.EXTRA_WIDGET_WORD_ID)?.trim().orEmpty()
+        intent.removeExtra(WidgetStore.EXTRA_WIDGET_ACTION)
+        intent.removeExtra(WidgetStore.EXTRA_WIDGET_WORD_ID)
+
+        val payload = buildMap<String, String> {
+            put("action", action)
+            if (wordId.isNotEmpty()) {
+                put("wordId", wordId)
+            }
+        }
+        if (notifyFlutter && methodChannel != null) {
+            methodChannel?.invokeMethod("onWidgetAction", payload)
+        } else {
+            pendingWidgetAction = payload
         }
     }
 
